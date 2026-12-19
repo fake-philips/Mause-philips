@@ -1,3 +1,4 @@
+
 name: build
 
 on: [push, workflow_dispatch]
@@ -18,18 +19,52 @@ jobs:
         with:
           gradle-version: 8.5
 
-      - run: unzip -q touchtweaks-src.zip -d app/touchtweaks
-      - run: cd app/touchtweaks && gradle build
+      # Buscar archivos ZIP
+      - name: Localizar archivos
+        run: |
+          echo "Buscando archivos ZIP..."
+          find . -type f -iname "*.zip"
+
+          TOUCH=$(find . -type f -name "touchtweaks-src.zip" | head -n 1)
+          MOUSE=$(find . -type f -name "mousephilips-src.zip" | head -n 1)
+
+          if [ -z "$TOUCH" ]; then
+            echo "ERROR: No se encontró touchtweaks-src.zip"
+            exit 1
+          fi
+
+          if [ -z "$MOUSE" ]; then
+            echo "ERROR: No se encontró mousephilips-src.zip"
+            exit 1
+          fi
+
+          echo "TOUCH=$TOUCH" >> $GITHUB_ENV
+          echo "MOUSE=$MOUSE" >> $GITHUB_ENV
+
+      # Compilar TouchTweaks
+      - name: Build TouchTweaks
+        run: |
+          mkdir -p app/touchtweaks
+          unzip -q "$TOUCH" -d app/touchtweaks
+          cd app/touchtweaks
+          gradle build
 
       - uses: actions/upload-artifact@v4
         with:
           name: touchtweaks
           path: app/touchtweaks/build/libs/touchtweaks-1.0.0.jar
+          if-no-files-found: error
 
-      - run: unzip -q mousephilips-src.zip -d app/mousephilips
-      - run: cd app/mousephilips && gradle build
+      # Compilar MousePhilips
+      - name: Build MousePhilips
+        run: |
+          mkdir -p app/mousephilips
+          unzip -q "$MOUSE" -d app/mousephilips
+          cd app/mousephilips
+          gradle build
 
       - uses: actions/upload-artifact@v4
         with:
           name: mousephilips
           path: app/mousephilips/build/libs/mousephilips-1.0.0.jar
+          if-no-files-found: error
